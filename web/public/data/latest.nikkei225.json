@@ -1,8 +1,8 @@
 {
-  "as_of": "2026-12-01",
-  "score": 24.3,
-  "band": "Extreme Fear",
-  "band_label_ja": "極度の恐怖",
+  "as_of": "2026-12-02",
+  "score": 25.8,
+  "band": "Fear",
+  "band_label_ja": "恐怖",
   "coverage": 8,
   "n_indicators": 8,
   "lookback_days": 252,
@@ -11,19 +11,15 @@
       "id": "momentum_125dma",
       "label": "日経225 vs 125日線乖離率",
       "dimension": "momentum",
-      "raw": -7.726525,
-      "score": 5.3571,
+      "raw": -7.238593,
+      "score": 6.5476,
       "weight": 0.166667,
       "inverted": false,
       "stale": false,
       "description": "日経225 が125日移動平均からどれだけ上方/下方に乖離しているか。上方乖離は強気。",
-      "data_date": "2026-12-01",
+      "data_date": "2026-12-02",
       "raw_daily": null,
       "series": [
-        {
-          "d": "2025-11-18",
-          "v": 13.0737
-        },
         {
           "d": "2025-11-19",
           "v": 12.46
@@ -1027,6 +1023,10 @@
         {
           "d": "2026-12-01",
           "v": -7.7265
+        },
+        {
+          "d": "2026-12-02",
+          "v": -7.2386
         }
       ]
     },
@@ -1034,19 +1034,15 @@
       "id": "advance_decline_25",
       "label": "騰落レシオ（東証プライム・25日）",
       "dimension": "breadth",
-      "raw": 92.916031,
-      "score": 38.1934,
+      "raw": 94.205349,
+      "score": 40.3422,
       "weight": 0.083333,
       "inverted": false,
       "stale": false,
       "description": "値上がり銘柄数÷値下がり銘柄数の25日累積。市場の幅広い強さ/弱さを示す。",
-      "data_date": "2026-12-01",
+      "data_date": "2026-12-02",
       "raw_daily": null,
       "series": [
-        {
-          "d": "2025-11-18",
-          "v": 110.9537
-        },
         {
           "d": "2025-11-19",
           "v": 115.956
@@ -2050,6 +2046,10 @@
         {
           "d": "2026-12-01",
           "v": 92.916
+        },
+        {
+          "d": "2026-12-02",
+          "v": 94.2053
         }
       ]
     },
@@ -2057,19 +2057,15 @@
       "id": "new_high_low",
       "label": "新高値 − 新安値（東証全体・ネット）",
       "dimension": "breadth",
-      "raw": -63.0,
-      "score": 22.4206,
+      "raw": -65.0,
+      "score": 22.0238,
       "weight": 0.083333,
       "inverted": false,
       "stale": false,
       "description": "年初来新高値銘柄数から新安値銘柄数を引いたネット値。株価の地力の強さ。",
-      "data_date": "2026-12-01",
+      "data_date": "2026-12-02",
       "raw_daily": null,
       "series": [
-        {
-          "d": "2025-11-18",
-          "v": -42.0
-        },
         {
           "d": "2025-11-19",
           "v": -19.0
@@ -3073,6 +3069,10 @@
         {
           "d": "2026-12-01",
           "v": -63.0
+        },
+        {
+          "d": "2026-12-02",
+          "v": -65.0
         }
       ]
     },
@@ -3080,19 +3080,15 @@
       "id": "nikkei_vi",
       "label": "日経VI（ボラティリティ指数）",
       "dimension": "volatility",
-      "raw": 33.1,
-      "score": 33.5317,
+      "raw": 31.25,
+      "score": 47.4206,
       "weight": 0.166667,
       "inverted": true,
       "stale": false,
       "description": "日経平均の予想変動率。高いほど投資家の不安が大きい（反転）。",
-      "data_date": "2026-12-01",
+      "data_date": "2026-12-02",
       "raw_daily": null,
       "series": [
-        {
-          "d": "2025-11-18",
-          "v": 35.28
-        },
         {
           "d": "2025-11-19",
           "v": 36.56
@@ -4096,6 +4092,10 @@
         {
           "d": "2026-12-01",
           "v": 33.1
+        },
+        {
+          "d": "2026-12-02",
+          "v": 31.25
         }
       ]
     },
@@ -4103,19 +4103,15 @@
       "id": "option_skew",
       "label": "日経225オプション スキュー（下落ヘッジ需要）",
       "dimension": "hedge_positioning",
-      "raw": 7.53784,
-      "score": 15.6746,
+      "raw": 7.63724,
+      "score": 15.2778,
       "weight": 0.083333,
       "inverted": true,
       "stale": false,
       "description": "期近5%OTMプットIV − コールIV（5日平均）。広いほど下落ヘッジ需要が強い（反転）。",
-      "data_date": "2026-11-30",
+      "data_date": "2026-12-02",
       "raw_daily": null,
       "series": [
-        {
-          "d": "2025-11-18",
-          "v": 5.8692
-        },
         {
           "d": "2025-11-19",
           "v": 6.5804
@@ -5118,7 +5114,11 @@
         },
         {
           "d": "2026-12-01",
-          "v": 7.5378
+          "v": 7.8428
+        },
+        {
+          "d": "2026-12-02",
+          "v": 7.6372
         }
       ]
     },
@@ -5126,19 +5126,15 @@
       "id": "margin_pl_ratio",
       "label": "信用評価損益率（買い方）",
       "dimension": "leverage",
-      "raw": -15.585,
-      "score": 33.245,
+      "raw": -14.705,
+      "score": 35.885,
       "weight": 0.166667,
       "inverted": false,
       "stale": false,
       "description": "信用買い建玉の含み損益率。低い（含み損が深い）ほど個人の恐怖が強い。",
-      "data_date": "2026-11-30",
+      "data_date": "2026-12-01",
       "raw_daily": null,
       "series": [
-        {
-          "d": "2025-11-18",
-          "v": null
-        },
         {
           "d": "2025-11-19",
           "v": null
@@ -6141,7 +6137,11 @@
         },
         {
           "d": "2026-12-01",
-          "v": -15.585
+          "v": -14.705
+        },
+        {
+          "d": "2026-12-02",
+          "v": -14.705
         }
       ]
     },
@@ -6149,19 +6149,15 @@
       "id": "short_selling_ratio",
       "label": "空売り比率（東証・5日平均）",
       "dimension": "hedge_positioning",
-      "raw": 39.955619,
-      "score": 37.8968,
+      "raw": 41.793452,
+      "score": 10.119,
       "weight": 0.083333,
       "inverted": true,
       "stale": false,
       "description": "売買代金に占める空売りの比率の5日平均。高いほどヘッジ/弱気姿勢が強い（反転）。暴落日の単日値の逆転を平滑化。",
-      "data_date": "2026-12-01",
-      "raw_daily": 43.793855,
+      "data_date": "2026-12-02",
+      "raw_daily": 45.290032,
       "series": [
-        {
-          "d": "2025-11-18",
-          "v": 40.3413
-        },
         {
           "d": "2025-11-19",
           "v": 40.8207
@@ -7165,6 +7161,10 @@
         {
           "d": "2026-12-01",
           "v": 39.9556
+        },
+        {
+          "d": "2026-12-02",
+          "v": 41.7935
         }
       ]
     },
@@ -7172,19 +7172,15 @@
       "id": "safe_haven",
       "label": "セーフヘイブン需要（日経225 − 債券 20日リターン差）",
       "dimension": "safe_haven",
-      "raw": -5.680852,
-      "score": 16.4683,
+      "raw": -4.478885,
+      "score": 20.8333,
       "weight": 0.166667,
       "inverted": false,
       "stale": false,
       "description": "日経225と10年JGBトータルリターンの20日リターン差。株式優位なら強気。",
-      "data_date": "2026-12-01",
+      "data_date": "2026-12-02",
       "raw_daily": null,
       "series": [
-        {
-          "d": "2025-11-18",
-          "v": -0.9927
-        },
         {
           "d": "2025-11-19",
           "v": -1.0992
@@ -8188,18 +8184,22 @@
         {
           "d": "2026-12-01",
           "v": -5.6809
+        },
+        {
+          "d": "2026-12-02",
+          "v": -4.4789
         }
       ]
     }
   ],
   "history_ref": "history.json",
   "disclaimer": "本指標は情報提供目的の自作指標であり、投資助言ではありません。",
-  "generated_at": "2026-12-01T09:40:18.665457+00:00",
+  "generated_at": "2026-12-02T16:31:03.228753+00:00",
   "mode": "real",
   "variant": "nikkei225",
   "variant_label": "日経225",
   "index_label": "日経225",
-  "index_value": 60355.85,
+  "index_value": 60632.73,
   "fetch_errors": {
     "margin_pl_ratio_mtm": "mtm: invalid literal for int() with base 10: ''"
   }
