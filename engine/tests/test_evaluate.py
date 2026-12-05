@@ -253,3 +253,40 @@ def test_build_history_component_rows():
     assert rows[-1]["nikkei_vi_raw"] == 39.0
     assert rows[-1]["coverage"] == 1
     assert rows[-1]["option_skew_score"] is None  # 未取得の指標は None
+
+
+def test_env_int_ignores_blank_values(monkeypatch):
+    """定時実行では workflow_dispatch の入力が空文字で渡る → 既定値で動くこと（int('') で落ちない）。"""
+    from fgi import providers
+
+    monkeypatch.setenv("JQUANTS_WM_MAX_FETCH", "")
+    assert providers._env_int("JQUANTS_WM_MAX_FETCH", default=12) == 12
+    monkeypatch.setenv("JQUANTS_OPTION_MAX_FETCH", " ")
+    monkeypatch.setenv("JQUANTS_PC_MAX_FETCH", "7")
+    assert providers._env_int("JQUANTS_OPTION_MAX_FETCH", "JQUANTS_PC_MAX_FETCH", default=40) == 7
+    monkeypatch.setenv("JQUANTS_BREADTH_MAX_FETCH", "abc")
+    monkeypatch.delenv("JQUANTS_NHL_MAX_FETCH", raising=False)
+    assert providers._env_int("JQUANTS_BREADTH_MAX_FETCH", "JQUANTS_NHL_MAX_FETCH", default=30) == 30
+    monkeypatch.setenv("JQUANTS_WM_MAX_FETCH", "200")
+    assert providers._env_int("JQUANTS_WM_MAX_FETCH", default=12) == 200
+
+
+def test_weekly_margin_cache_runs_with_blank_env(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from fgi import providers
+    from fgi.config import load_config
+
+    cfg = load_config()
+    cfg = replace(cfg, output={**cfg.output, "latest_path": str(tmp_path / "latest.json")})
+    monkeypatch.setenv("JQUANTS_WM_MAX_FETCH", "")
+    monkeypatch.setattr(providers, "_jst_today", lambda: pd.Timestamp("2026-12-04").date())
+    monkeypatch.setattr(providers, "_fetch_start",
+                        lambda c, days_back, warmup_days=0: pd.Timestamp("2026-09-01").date())
+
+    class _C:
+        def weekly_margin_long_total(self, date):
+            return 1.0e9
+
+    s = providers._weekly_margin_long_cache(cfg, _C())
+    assert len(s) == 12          # 既定 12 週ぶん積み増す

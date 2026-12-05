@@ -171,6 +171,19 @@ def _nikkei_close_real(config: Config) -> pd.Series:
 
 
 # ---- 生値系列のローカルキャッシュ（CSV）。再取得コスト・レート制限を抑える ----
+def _env_int(*names: str, default: int) -> int:
+    """環境変数から件数上限を読む。未設定・空文字（定時実行で workflow_dispatch の入力が
+    空のまま渡る場合）・数値でない値は次の候補→既定値にフォールバックする。"""
+    for n in names:
+        v = (os.environ.get(n) or "").strip()
+        if v:
+            try:
+                return int(v)
+            except ValueError:
+                print(f"[env] {n}={v!r} は整数でないため無視")
+    return default
+
+
 def _series_cache_path(config: Config, name: str):
     from pathlib import Path
 
@@ -218,8 +231,7 @@ def _provide_option_skew(config: Config, client, series: dict, errors: dict) -> 
         target = _trading_days(client, start)
         have = {d.normalize() for d in cached.index}
         missing = [d for d in target if d.normalize() not in have]
-        max_new = int(os.environ.get("JQUANTS_OPTION_MAX_FETCH")
-                      or os.environ.get("JQUANTS_PC_MAX_FETCH") or "40")
+        max_new = _env_int("JQUANTS_OPTION_MAX_FETCH", "JQUANTS_PC_MAX_FETCH", default=40)
         new: dict[pd.Timestamp, float] = {}
         for d in missing[-max_new:]:  # 直近の未取得日から積み増す
             try:
@@ -381,17 +393,15 @@ def _weekly_margin_long_cache(config: Config, client) -> pd.Series:
     1実行あたり max_new 週ぶんだけ過去に遡って積み増す（初回は数回で充填）。
     祝日で記録日が金曜からずれる週は前営業日を数日戻って試す。
     """
-    from datetime import datetime, timedelta
-
     path = _series_cache_path(config, "weekly_margin_long")
     cached = _load_series_cache(path)
-    jst_today = (datetime.utcnow() + timedelta(hours=9)).date()
+    jst_today = _jst_today()
     # MTM の建値推定に十分な履歴（正規化窓 lookback + 助走）を金曜系列で確保
     start = _fetch_start(config, int(config.lookback_days * 3) + 60, warmup_days=365)
     fridays = pd.date_range(start=start, end=jst_today, freq="W-FRI")
     have = {d.normalize() for d in cached.index}
     missing = [d for d in fridays if d.normalize() not in have]
-    max_new = int(os.environ.get("JQUANTS_WM_MAX_FETCH", "12"))
+    max_new = _env_int("JQUANTS_WM_MAX_FETCH", default=12)
     new: dict[pd.Timestamp, float] = {}
     for fri in missing[-max_new:]:  # 直近の未取得週から積み増す
         for back in range(0, 4):  # 金→木→水→火（祝日ずれ吸収）
@@ -590,8 +600,7 @@ def _provide_breadth(config: Config, client, series: dict, errors: dict) -> None
         need = _breadth_needed_dates(cal, missing_ad, missing_nhl)
         have_close = set(pd.to_datetime(cache["date"]).dt.normalize().unique()) if len(cache) else set()
         to_fetch = sorted(d for d in need if d not in have_close)
-        max_new = int(os.environ.get("JQUANTS_BREADTH_MAX_FETCH")
-                      or os.environ.get("JQUANTS_NHL_MAX_FETCH") or "30")
+        max_new = _env_int("JQUANTS_BREADTH_MAX_FETCH", "JQUANTS_NHL_MAX_FETCH", default=30)
         batch = to_fetch[-max_new:]  # 直近の日から（日次の最新値を常に優先）
         frames = []
         for d in batch:
