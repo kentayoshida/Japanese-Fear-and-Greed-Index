@@ -4,7 +4,8 @@
 入力 : web/public/data/history_components.<variant>.csv（run_daily.py が出力）
 出力 : docs/evaluation/report.md（人が読む）/ docs/evaluation/metrics.json（機械可読）
 
-主軸は ③ 逆張り：スコア < --long で Long、> --short で Short する目安として機能するか。
+主軸は ③ 逆張り：買い持ち前提で、スコア < --long を買い、> --short を利食い売り（保有株の
+--trim-frac を売却し、< --long で現金を全額買い戻す）の目安として使えるか。
 期間は「調整用（--start〜--holdout-start の前日）」「検証用（--holdout-start〜）」「全期間」。
 調整用の将来リターンは検証期間の価格を使わない（検証期間を凍結するため）。
 
@@ -40,8 +41,23 @@ IND_JA = {
 }
 
 
-def _pct(x, nd=1):
-    return "—" if x is None else f"{x * 100:+.{nd}f}%"
+def _pct(x, nd=1, sign=True):
+    if x is None:
+        return "—"
+    return f"{x * 100:+.{nd}f}%" if sign else f"{x * 100:.{nd}f}%"
+
+
+def _pts(x, nd=1):
+    """差をパーセントポイントで（例 −12.3pt）。"""
+    return "—" if x is None else f"{x * 100:+.{nd}f}pt"
+
+
+def _sgn(x, nd=2):
+    return "—" if x is None else f"{x:+.{nd}f}"
+
+
+def _px(x):
+    return "—" if x is None else f"{x:,.0f}"
 
 
 def _rate(x):
@@ -56,7 +72,7 @@ def _contrarian_table(per: dict, horizons) -> list[str]:
     c = per["contrarian"]
     lines = ["| ゾーン | 集計 | " + " | ".join(f"{h}日後" for h in horizons) + " |",
              "| --- | --- | " + " | ".join("---" for _ in horizons) + " |"]
-    for side, label in (("long", "Long（<閾値）"), ("short", "Short（>閾値）")):
+    for side, label in (("long", "買い（<閾値）"), ("short", "利食い（>閾値）")):
         ev = c[side]["events"]
         dy = c[side]["days"]
         lines.append(f"| {label} | 突入イベント 件数 / 勝率 / 平均 / t | " + " | ".join(
@@ -74,19 +90,41 @@ def _contrarian_table(per: dict, horizons) -> list[str]:
     return lines
 
 
-def _backtest_table(per: dict) -> list[str]:
-    lines = ["| ルール | 累積 | 年率 | シャープ | 最大DD | 保有率 | 建玉回数 |",
-             "| --- | --- | --- | --- | --- | --- | --- |"]
-    for key, label in (("long_short", "Long＋Short"), ("long_only", "Long のみ")):
-        b = per["backtest"][key]
-        s = b["strategy"]
-        lines.append(f"| {label} | {_pct(s.get('total'))} | {_pct(s.get('cagr'))} | "
-                     f"{_num(s.get('sharpe'))} | {_pct(s.get('max_dd'))} | {_rate(b.get('exposure'))} | "
-                     f"{b.get('trades')} |")
-    bh = per["backtest"]["long_short"]["buy_hold"]
-    lines.append(f"| 参考：買い持ち | {_pct(bh.get('total'))} | {_pct(bh.get('cagr'))} | "
-                 f"{_num(bh.get('sharpe'))} | {_pct(bh.get('max_dd'))} | 100% | — |")
-    return lines
+def _trim_tables(per: dict, p) -> list[str]:
+    """①買い持ち＋利食い と ②買い持ち の比較（総合・年別・サイクル別）。"""
+    tb = per.get("trim_vs_bh") or {}
+    if not tb.get("strategy"):
+        return ["（比較できる日数が不足）", ""]
+    s, b, d = tb["strategy"], tb["buy_hold"], tb["diff"]
+    out = ["| 項目 | ① 買い持ち＋利食い | ② 買い持ち | 差（①−②） |",
+           "| --- | --- | --- | --- |",
+           f"| 累積リターン | {_pct(s.get('total'))} | {_pct(b.get('total'))} | {_pts(d.get('total'))} |",
+           f"| 年率リターン | {_pct(s.get('cagr'))} | {_pct(b.get('cagr'))} | {_pts(d.get('cagr'))} |",
+           f"| シャープレシオ | {_num(s.get('sharpe'))} | {_num(b.get('sharpe'))} | {_sgn(d.get('sharpe'))} |",
+           f"| 最大ドローダウン | {_pct(s.get('max_dd'))} | {_pct(b.get('max_dd'))} | {_pts(d.get('max_dd'))} |",
+           f"| 年率の値動き幅（標準偏差） | {_pct(s.get('ann_vol'), 1, False)} | {_pct(b.get('ann_vol'), 1, False)} | {_pts(d.get('ann_vol'))} |",
+           f"| 平均株式比率 | {_rate(tb.get('avg_equity_share'))} | 100% | — |",
+           f"| 取引回数（利食い / 買い戻し） | {tb.get('trims')} / {tb.get('rebuys')} | 0 | — |",
+           f"| 期末の現金比率 | {_rate(tb.get('end_cash_share'))} | 0% | — |",
+           ""]
+    if tb.get("yearly"):
+        out += ["年別：", "", "| 年 | ① 利食いあり | ② 買い持ち | 差（①−②） | 利食い / 買い戻し |",
+                "| --- | --- | --- | --- | --- |"]
+        for y in tb["yearly"]:
+            out.append(f"| {y['year']} | {_pct(y['strategy'])} | {_pct(y['buy_hold'])} | "
+                       f"{_pts(y['diff'])} | {y['trims']} / {y['rebuys']} |")
+        out.append("")
+    if tb.get("cycles"):
+        out += ["サイクル別（利食いから買い戻しまで。寄与＝期末評価額の差 ①−② への寄与、初期資金比）：", "",
+                "| 利食い日 | 売値 | 買い戻し日 | 買値 | 間の指数騰落 | 売却額の比率 | ①−② への寄与 |",
+                "| --- | --- | --- | --- | --- | --- | --- |"]
+        for cy in tb["cycles"]:
+            buy = cy["buy_date"] or f"未（期末 {cy['end_date']}）"
+            out.append(f"| {cy['sell_date']} | {_px(cy['sell_px'])} | {buy} | {_px(cy['buy_px'])} | "
+                       f"{_pct(cy['index_move'])} | {_rate(cy['sold_value_share'])} | {_pts(cy['contribution'])} |")
+        total = sum(cy["contribution"] or 0 for cy in tb["cycles"])
+        out += [f"| 合計 | | | | | | {_pts(total)} |", ""]
+    return out
 
 
 def _period_section(name: str, per: dict, p: EvalParams) -> list[str]:
@@ -95,11 +133,12 @@ def _period_section(name: str, per: dict, p: EvalParams) -> list[str]:
     out = [f"### {name}（{per['range'][0]} 〜 {per['range'][1]}・{per['n_days']} 日）", ""]
     out.append(f"スコア < {p.long_th:g} の日の割合 {_rate(per['band_share']['lt25'])}、"
                f"> {p.short_th:g} の日の割合 {_rate(per['band_share']['gt75'])}。")
-    out += ["", "**③ 逆張り：将来リターン**（翌日終値で建てた場合。Long の勝率は上昇、Short の勝率は下落の割合）", ""]
+    out += ["", "**③ 逆張り：シグナル後の指数の値動き**（翌日終値を起点。買いの勝率は上昇した割合、"
+            "利食いの勝率は売却後に下落した割合＝高いほど良い売り時）", ""]
     out += _contrarian_table(per, p.horizons)
-    out += ["", f"**③ 売買ルール**（< {p.long_th:g} で Long、> {p.short_th:g} で Short、"
-            f"{p.exit_level:g} 回復で手仕舞い・翌日終値約定）", ""]
-    out += _backtest_table(per)
+    out += ["", f"**③ ①買い持ち＋利食い と ②買い持ち の成績比較**（> {p.short_th:g} に入ったら保有株の "
+            f"{p.trim_frac:.0%} を売却、< {p.long_th:g} に入ったら現金を全額買い戻し。いずれも翌営業日終値で約定、現金の利息 0）", ""]
+    out += _trim_tables(per, p)
     co, st = per["coincident"], per["stability"]
     out += ["", "**補助 ① 同時整合性・② 安定性**", "",
             "| 項目 | 値 |", "| --- | --- |",
@@ -145,18 +184,15 @@ def _indicator_section(per: dict, p: EvalParams) -> list[str]:
 
 
 def _sensitivity_section(per: dict) -> list[str]:
-    s = per.get("sensitivity")
-    if not s:
+    sens = per.get("sensitivity")
+    if not sens:
         return []
-    out = [f"**閾値の感度（参考・調整には使わない）**：突入イベントの {s['horizon']}日後", "",
-           "| Long閾値 | Short閾値 | Long 件数/勝率/平均 | Short 件数/勝率/平均 | ルール累積 | シャープ |",
-           "| --- | --- | --- | --- | --- | --- |"]
-    for g in s["grid"]:
-        le, se = g["long_events"], g["short_events"]
-        out.append(f"| {g['long_th']:g} | {g['short_th']:g} | "
-                   f"{le['n']} / {_rate(le.get('hit'))} / {_pct(le.get('mean'))} | "
-                   f"{se['n']} / {_rate(se.get('hit'))} / {_pct(se.get('mean'))} | "
-                   f"{_pct(g['bt_total'])} | {_num(g['bt_sharpe'])} |")
+    out = ["**利食いルールの感度（全期間・参考。調整には使わない）**：利食い閾値 × 売却割合（買い戻しは 25 未満）", "",
+           "| 利食い閾値 | 売却割合 | 利食い回数 | ① 累積 | 差（①−②）累積 | ① 最大DD | 差（①−②）最大DD |",
+           "| --- | --- | --- | --- | --- | --- | --- |"]
+    for g in sens["grid"]:
+        out.append(f"| {g['trim_th']:g} | {g['trim_frac']:.0%} | {g['trims']} | {_pct(g['total'])} | "
+                   f"{_pts(g['diff_total'])} | {_pct(g['max_dd'])} | {_pts(g['diff_max_dd'])} |")
     out.append("")
     return out
 
@@ -165,7 +201,8 @@ def render(results: dict, p: EvalParams, args) -> str:
     lines = ["# 逆張り有用性の評価レポート", "",
              f"生成: {results['generated_at']}　/　入力: `web/public/data/history_components.<版>.csv`", "",
              "## 前提", "",
-             f"- **主軸は ③ 逆張り**：スコア < {p.long_th:g} で Long、> {p.short_th:g} で Short する目安として機能するか。",
+             f"- **主軸は ③ 逆張り**：買い持ちを前提に、スコア < {p.long_th:g} を買い（押し目）、"
+             f"> {p.short_th:g} を利食い売りの目安として使えるか。売りから入ること（空売り）は想定しない。",
              "- 日 t のスコアは翌朝 6:00 JST 公開のため **翌営業日の終値で約定**（将来リターン = close(t+1+h)/close(t+1)−1）。",
              f"- 評価対象は採用指標数 {p.min_coverage} 以上の日のみ。開始 {args.start}。",
              f"- **調整用**は {args.holdout_start} より前（将来リターンも {args.holdout_start} 以降の価格は使わない）、"
@@ -198,9 +235,10 @@ def main() -> int:
     ap.add_argument("--holdout-start", default="2026-11-01")
     ap.add_argument("--min-coverage", type=int, default=8)
     ap.add_argument("--long", type=float, default=25.0)
-    ap.add_argument("--short", type=float, default=75.0)
+    ap.add_argument("--short", type=float, default=75.0, help="利食い閾値（これを超えたら一部売却）")
+    ap.add_argument("--trim-frac", type=float, default=1.0 / 3.0, help="利食いで売る保有株の割合")
     ap.add_argument("--exit", type=float, default=50.0)
-    ap.add_argument("--horizons", default="5,20,60")
+    ap.add_argument("--horizons", default="5,20,60,120")
     args = ap.parse_args()
 
     data_dir = Path(args.data_dir)
@@ -220,6 +258,7 @@ def main() -> int:
             continue
         df = load_components(path)
         p = EvalParams(long_th=args.long, short_th=args.short, exit_level=args.exit,
+                       trim_frac=args.trim_frac,
                        horizons=tuple(int(h) for h in args.horizons.split(",")),
                        min_coverage=args.min_coverage)
         results["variants"][key] = evaluate_variant(df, p, args.start, args.holdout_start)

@@ -84,6 +84,61 @@ def test_backtest_applies_one_day_lag():
     assert bt["trades"] == 1
 
 
+def test_trim_then_rebuy_with_lag_matches_hand_calc():
+    idx = _idx(10)
+    close = pd.Series([100, 100, 120, 120, 90, 90, 90, 100, 100, 100], index=idx, dtype=float)
+    score = pd.Series([50, 80, 50, 50, 50, 20, 50, 50, 50, 50], index=idx, dtype=float)
+    tb = ev.trim_rebuy_backtest(score, close, 75, 1 / 3, 25, cooldown=5, lag=1)
+    # 日1 利食い判定 → 日2 終値 120 で 1/3 売却、日5 買い戻し判定 → 日6 終値 90 で全額戻す
+    assert [t["type"] for t in tb["trades"]] == ["trim", "rebuy"]
+    assert tb["trades"][0]["date"] == idx[2].strftime("%Y-%m-%d")
+    assert tb["trades"][1]["date"] == idx[6].strftime("%Y-%m-%d")
+    shares = (0.01 * 2 / 3) + (0.01 / 3 * 120) / 90
+    assert abs(tb["strategy"]["total"] - (shares * 100 - 1)) < 1e-4
+    assert abs(tb["buy_hold"]["total"] - 0.0) < 1e-9
+    assert abs(tb["end_value_diff"] - (shares * 100 - 1)) < 1e-4
+    assert tb["end_cash_share"] == 0
+    cy = tb["cycles"]
+    assert len(cy) == 1 and cy[0]["closed"] and cy[0]["buy_px"] == 90
+    assert abs(sum(c["contribution"] for c in cy) - tb["end_value_diff"]) < 1e-4
+
+
+def test_consecutive_trims_sell_a_third_of_remaining_and_rebuy_without_cash_is_noop():
+    idx = _idx(20)
+    close = pd.Series(np.linspace(100, 140, 20), index=idx)
+    sc = [50.0] * 20
+    sc[1] = 20      # 現金なしの買い戻し → 何もしない
+    sc[3] = 80      # 利食い①
+    sc[10] = 80     # 利食い②（間に 5 日以上ゾーン外）
+    score = pd.Series(sc, index=idx)
+    tb = ev.trim_rebuy_backtest(score, close, 75, 1 / 3, 25, cooldown=5, lag=1)
+    assert tb["rebuys"] == 0 and tb["trims"] == 2
+    assert abs(tb["trades"][1]["equity_share_after"]
+               - (4 / 9 * close.iloc[11]) / (4 / 9 * close.iloc[11] + 1 / 3 * close.iloc[4] + 2 / 9 * close.iloc[11])
+               ) < 1e-3
+    # 未買い戻しのサイクル寄与の合計＝期末評価額の差
+    assert all(not c["closed"] for c in tb["cycles"])
+    assert abs(sum(c["contribution"] for c in tb["cycles"]) - tb["end_value_diff"]) < 1e-3
+    assert tb["end_value_diff"] < 0          # 上昇相場で利食い → 買い持ちに負ける
+
+
+def test_trim_yearly_compounds_to_total():
+    idx = pd.bdate_range("2024-12-02", periods=60)
+    rng = np.random.default_rng(1)
+    close = pd.Series(100 * np.cumprod(1 + rng.normal(0, 0.01, 60)), index=idx)
+    sc = [50.0] * 60
+    sc[5], sc[25], sc[45] = 80, 20, 80
+    tb = ev.trim_rebuy_backtest(pd.Series(sc, index=idx), close, 75, 1 / 3, 25)
+    assert [y["year"] for y in tb["yearly"]] == [2024, 2025]
+    s = np.prod([1 + y["strategy"] for y in tb["yearly"]]) - 1
+    b = np.prod([1 + y["buy_hold"] for y in tb["yearly"]]) - 1
+    # yearly は初日終値からの通算（_perf の total は初日→最終日のリターン連結）
+    assert abs(s - tb["strategy"]["total"]) < 1e-4
+    assert abs(b - tb["buy_hold"]["total"]) < 1e-4
+    assert sum(y["trims"] for y in tb["yearly"]) == tb["trims"] == 2
+    assert abs(sum(c["contribution"] for c in tb["cycles"]) - tb["end_value_diff"]) < 1e-3
+
+
 # ---------------------------------------------------------------- ① ② 補助
 def test_coincident_and_stability():
     idx = _idx(5)
