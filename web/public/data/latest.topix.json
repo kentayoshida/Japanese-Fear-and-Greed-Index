@@ -1,6 +1,6 @@
 {
   "as_of": "2026-12-04",
-  "score": 35.0,
+  "score": 34.9,
   "band": "Fear",
   "band_label_ja": "恐怖",
   "coverage": 8,
@@ -4103,13 +4103,13 @@
       "id": "option_skew",
       "label": "日経225オプション スキュー（下落ヘッジ需要）",
       "dimension": "hedge_positioning",
-      "raw": 6.93668,
-      "score": 24.0079,
+      "raw": 7.08308,
+      "score": 22.4206,
       "weight": 0.083333,
       "inverted": true,
       "stale": false,
       "description": "期近5%OTMプットIV − コールIV（5日平均）。広いほど下落ヘッジ需要が強い（反転）。",
-      "data_date": "2026-12-03",
+      "data_date": "2026-12-04",
       "raw_daily": null,
       "series": [
         {
@@ -5118,7 +5118,7 @@
         },
         {
           "d": "2026-12-04",
-          "v": 6.9367
+          "v": 7.0831
         }
       ]
     },
@@ -8194,7 +8194,7 @@
   ],
   "history_ref": "history.json",
   "disclaimer": "本指標は情報提供目的の自作指標であり、投資助言ではありません。",
-  "generated_at": "2026-12-04T10:29:40.086826+00:00",
+  "generated_at": "2026-12-05T07:32:46.175466+00:00",
   "mode": "real",
   "variant": "topix",
   "variant_label": "TOPIX",
